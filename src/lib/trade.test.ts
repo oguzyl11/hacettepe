@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyRating, canMarkSold, canRate, toPublicOwner } from "./trade.ts";
+import {
+  applyRating,
+  canCancelOffer,
+  canConfirmHandover,
+  canCreateOffer,
+  canRate,
+  canRespondOffer,
+  isOfferTypeAllowed,
+  resolveHandoverConfirmation,
+  toPublicOwner,
+} from "./trade.ts";
 
 test("public owner drops email", () => {
   const owner = toPublicOwner(
@@ -21,37 +31,225 @@ test("public owner drops email", () => {
   assert.equal(owner.name, "Ada");
 });
 
-test("only the seller can mark a commenter as the buyer", () => {
+test("offer type respects listing type", () => {
+  assert.equal(isOfferTypeAllowed("TRADE", "TRADE"), true);
+  assert.equal(isOfferTypeAllowed("TRADE", "PURCHASE"), false);
+  assert.equal(isOfferTypeAllowed("SALE", "PURCHASE"), true);
+  assert.equal(isOfferTypeAllowed("SALE", "TRADE"), false);
+  assert.equal(isOfferTypeAllowed("BOTH", "TRADE"), true);
+  assert.equal(isOfferTypeAllowed("BOTH", "PURCHASE"), true);
+});
+
+test("only non-owners without an active offer can propose on active items", () => {
   assert.equal(
-    canMarkSold({
-      actorId: "seller",
+    canCreateOffer({
+      actorId: "buyer",
       ownerId: "seller",
-      buyerId: "buyer",
-      status: "ACTIVE",
-      commenterIds: ["buyer"],
+      itemStatus: "ACTIVE",
+      listingType: "BOTH",
+      offerType: "TRADE",
+      hasActiveOfferFromActor: false,
     }),
     true,
   );
   assert.equal(
-    canMarkSold({
-      actorId: "buyer",
+    canCreateOffer({
+      actorId: "seller",
       ownerId: "seller",
-      buyerId: "buyer",
-      status: "ACTIVE",
-      commenterIds: ["buyer"],
+      itemStatus: "ACTIVE",
+      listingType: "BOTH",
+      offerType: "TRADE",
+      hasActiveOfferFromActor: false,
     }),
     false,
   );
   assert.equal(
-    canMarkSold({
-      actorId: "seller",
+    canCreateOffer({
+      actorId: "buyer",
       ownerId: "seller",
-      buyerId: "seller",
-      status: "ACTIVE",
-      commenterIds: ["seller"],
+      itemStatus: "RESERVED",
+      listingType: "BOTH",
+      offerType: "PURCHASE",
+      hasActiveOfferFromActor: false,
     }),
     false,
   );
+  assert.equal(
+    canCreateOffer({
+      actorId: "buyer",
+      ownerId: "seller",
+      itemStatus: "ACTIVE",
+      listingType: "BOTH",
+      offerType: "PURCHASE",
+      hasActiveOfferFromActor: true,
+    }),
+    false,
+  );
+});
+
+test("only the listing owner can accept or reject pending offers", () => {
+  assert.equal(
+    canRespondOffer({
+      actorId: "seller",
+      ownerId: "seller",
+      itemStatus: "ACTIVE",
+      offerStatus: "PENDING",
+      decision: "accept",
+    }),
+    true,
+  );
+  assert.equal(
+    canRespondOffer({
+      actorId: "buyer",
+      ownerId: "seller",
+      itemStatus: "ACTIVE",
+      offerStatus: "PENDING",
+      decision: "accept",
+    }),
+    false,
+  );
+  assert.equal(
+    canRespondOffer({
+      actorId: "seller",
+      ownerId: "seller",
+      itemStatus: "RESERVED",
+      offerStatus: "PENDING",
+      decision: "accept",
+    }),
+    false,
+  );
+  assert.equal(
+    canRespondOffer({
+      actorId: "seller",
+      ownerId: "seller",
+      itemStatus: "RESERVED",
+      offerStatus: "PENDING",
+      decision: "reject",
+    }),
+    true,
+  );
+});
+
+test("pending offers can only be cancelled by sender; accepted deals by either party", () => {
+  assert.equal(
+    canCancelOffer({
+      actorId: "buyer",
+      ownerId: "seller",
+      senderId: "buyer",
+      offerStatus: "PENDING",
+    }),
+    true,
+  );
+  assert.equal(
+    canCancelOffer({
+      actorId: "seller",
+      ownerId: "seller",
+      senderId: "buyer",
+      offerStatus: "PENDING",
+    }),
+    false,
+  );
+  assert.equal(
+    canCancelOffer({
+      actorId: "seller",
+      ownerId: "seller",
+      senderId: "buyer",
+      offerStatus: "ACCEPTED",
+    }),
+    true,
+  );
+  assert.equal(
+    canCancelOffer({
+      actorId: "buyer",
+      ownerId: "seller",
+      senderId: "buyer",
+      offerStatus: "ACCEPTED",
+    }),
+    true,
+  );
+  assert.equal(
+    canCancelOffer({
+      actorId: "stranger",
+      ownerId: "seller",
+      senderId: "buyer",
+      offerStatus: "ACCEPTED",
+    }),
+    false,
+  );
+  assert.equal(
+    canCancelOffer({
+      actorId: "buyer",
+      ownerId: "seller",
+      senderId: "buyer",
+      offerStatus: "COMPLETED",
+    }),
+    false,
+  );
+});
+
+test("two-sided handover requires both seller and buyer confirmation", () => {
+  assert.equal(
+    canConfirmHandover({
+      actorId: "seller",
+      ownerId: "seller",
+      senderId: "buyer",
+      itemStatus: "RESERVED",
+      offerStatus: "ACCEPTED",
+      sellerConfirmed: false,
+      buyerConfirmed: false,
+    }),
+    true,
+  );
+  assert.equal(
+    canConfirmHandover({
+      actorId: "stranger",
+      ownerId: "seller",
+      senderId: "buyer",
+      itemStatus: "RESERVED",
+      offerStatus: "ACCEPTED",
+      sellerConfirmed: false,
+      buyerConfirmed: false,
+    }),
+    false,
+  );
+  assert.equal(
+    canConfirmHandover({
+      actorId: "seller",
+      ownerId: "seller",
+      senderId: "buyer",
+      itemStatus: "RESERVED",
+      offerStatus: "ACCEPTED",
+      sellerConfirmed: true,
+      buyerConfirmed: false,
+    }),
+    false,
+  );
+
+  const first = resolveHandoverConfirmation({
+    actorId: "seller",
+    ownerId: "seller",
+    senderId: "buyer",
+    sellerConfirmed: false,
+    buyerConfirmed: false,
+  });
+  assert.deepEqual(first, {
+    nextSellerConfirmed: true,
+    nextBuyerConfirmed: false,
+    isCompleted: false,
+  });
+
+  const second = resolveHandoverConfirmation({
+    actorId: "buyer",
+    ownerId: "seller",
+    senderId: "buyer",
+    sellerConfirmed: true,
+    buyerConfirmed: false,
+  });
+  assert.deepEqual(second, {
+    nextSellerConfirmed: true,
+    nextBuyerConfirmed: true,
+    isCompleted: true,
+  });
 });
 
 test("only the chosen buyer can rate a sold listing once", () => {
@@ -64,7 +262,7 @@ test("only the chosen buyer can rate a sold listing once", () => {
     false,
   );
   assert.equal(
-    canRate({ actorId: "buyer", buyerId: "buyer", status: "ACTIVE", alreadyRated: false }),
+    canRate({ actorId: "buyer", buyerId: "buyer", status: "RESERVED", alreadyRated: false }),
     false,
   );
   assert.equal(

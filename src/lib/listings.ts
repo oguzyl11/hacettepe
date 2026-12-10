@@ -1,6 +1,19 @@
-import type { ContactMethod, ItemCategory, ItemCondition, ItemStatus } from "@prisma/client";
+import type {
+  ContactMethod,
+  ItemCategory,
+  ItemCondition,
+  ItemStatus,
+  ListingType,
+  OfferStatus,
+  OfferType,
+} from "@prisma/client";
 import { getPrisma } from "@/lib/prisma";
-import { isContactMethod, isItemCategory, isItemCondition } from "@/lib/labels";
+import {
+  isContactMethod,
+  isItemCategory,
+  isItemCondition,
+  isListingType,
+} from "@/lib/labels";
 import { logger } from "@/lib/logger";
 import { toPublicOwner, type PublicOwner } from "@/lib/trade";
 
@@ -42,6 +55,8 @@ export type Listing = {
   description: string;
   category: ItemCategory;
   condition: ItemCondition;
+  listingType: ListingType;
+  price: number | null;
   status: ItemStatus;
   buyerId: string | null;
   soldAt: string | null;
@@ -53,9 +68,54 @@ export type Listing = {
   comments: ListingComment[];
 };
 
+export type ListingOffer = {
+  id: string;
+  offerType: OfferType;
+  message: string;
+  offeredPrice: number | null;
+  status: OfferStatus;
+  createdAt: string;
+  acceptedAt: string | null;
+  sellerConfirmedAt: string | null;
+  buyerConfirmedAt: string | null;
+  completedAt: string | null;
+  sender: {
+    id: string;
+    name: string;
+    image: string | null;
+    instagramHandle: string | null;
+    ratingAverage: number;
+    ratingCount: number;
+  };
+  offeredItem: {
+    id: string;
+    title: string;
+    image: string | null;
+    status: ItemStatus;
+  } | null;
+};
+
+export type ViewerActiveItem = {
+  id: string;
+  title: string;
+  image: string | null;
+  condition: ItemCondition;
+};
+
+export type ListingTradeContext = {
+  offers: ListingOffer[];
+  viewerActiveItems: ViewerActiveItem[];
+  buyerSummary: {
+    id: string;
+    name: string;
+    instagramHandle: string | null;
+  } | null;
+};
+
 export type ListingFilters = {
   category?: string;
   condition?: string;
+  listingType?: string;
   contact?: string;
   query?: string;
   page?: number;
@@ -94,6 +154,8 @@ type ItemRow = {
   description: string;
   category: ItemCategory;
   condition: ItemCondition;
+  listingType: ListingType;
+  price: number | null;
   status: ItemStatus;
   buyerId: string | null;
   soldAt: Date | null;
@@ -120,6 +182,8 @@ function toListing(item: ItemRow): Listing {
     description: item.description,
     category: item.category,
     condition: item.condition,
+    listingType: item.listingType,
+    price: item.price,
     status: item.status,
     buyerId: item.buyerId,
     soldAt: item.soldAt ? item.soldAt.toISOString() : null,
@@ -139,18 +203,34 @@ function toListing(item: ItemRow): Listing {
 }
 
 function normalizedFilters(filters: ListingFilters) {
-  const category = filters.category && isItemCategory(filters.category) ? filters.category : undefined;
-  const condition = filters.condition && isItemCondition(filters.condition) ? filters.condition : undefined;
-  const contact = filters.contact && isContactMethod(filters.contact) ? filters.contact : undefined;
+  const category =
+    filters.category && isItemCategory(filters.category)
+      ? filters.category
+      : undefined;
+  const condition =
+    filters.condition && isItemCondition(filters.condition)
+      ? filters.condition
+      : undefined;
+  const listingType =
+    filters.listingType && isListingType(filters.listingType)
+      ? filters.listingType
+      : undefined;
+  const contact =
+    filters.contact && isContactMethod(filters.contact)
+      ? filters.contact
+      : undefined;
   const query = filters.query?.trim() || undefined;
-  const page = Number.isFinite(filters.page) ? Math.max(1, Math.floor(filters.page ?? 1)) : 1;
-  return { category, condition, contact, query, page };
+  const page = Number.isFinite(filters.page)
+    ? Math.max(1, Math.floor(filters.page ?? 1))
+    : 1;
+  return { category, condition, listingType, contact, query, page };
 }
 
 function whereFor(filters: ReturnType<typeof normalizedFilters>) {
   return {
     category: filters.category,
     condition: filters.condition,
+    listingType: filters.listingType,
     owner: filters.contact ? { preferredContact: filters.contact } : undefined,
     OR: filters.query
       ? [
@@ -186,6 +266,8 @@ export async function getListings(filters: ListingFilters = {}): Promise<Listing
           description: true,
           category: true,
           condition: true,
+          listingType: true,
+          price: true,
           status: true,
           buyerId: true,
           soldAt: true,
@@ -229,6 +311,8 @@ export async function getRecentListings(): Promise<Listing[]> {
         description: true,
         category: true,
         condition: true,
+        listingType: true,
+        price: true,
         status: true,
         buyerId: true,
         soldAt: true,
@@ -260,6 +344,8 @@ export async function getListing(id: string): Promise<{
         description: true,
         category: true,
         condition: true,
+        listingType: true,
+        price: true,
         status: true,
         buyerId: true,
         soldAt: true,
@@ -285,6 +371,135 @@ export async function getListing(id: string): Promise<{
   } catch (error) {
     logger.error("listing.read", error);
     return { listing: null, unavailable: true };
+  }
+}
+
+export async function getListingTradeContext(
+  listing: Pick<Listing, "id" | "owner" | "buyerId" | "status">,
+  viewerId: string | null,
+): Promise<ListingTradeContext> {
+  const empty: ListingTradeContext = {
+    offers: [],
+    viewerActiveItems: [],
+    buyerSummary: null,
+  };
+  if (!viewerId) return empty;
+  const prisma = getPrisma();
+  if (!prisma) return empty;
+
+  const isOwner = viewerId === listing.owner.id;
+  const isParticipant = isOwner || (listing.buyerId !== null && viewerId === listing.buyerId);
+
+  try {
+    const [offerRows, activeItems, buyerRow] = await Promise.all([
+      prisma.offer.findMany({
+        where: isOwner
+          ? { itemId: listing.id }
+          : { itemId: listing.id, senderId: viewerId },
+        orderBy: { createdAt: "desc" },
+        take: 30,
+        select: {
+          id: true,
+          offerType: true,
+          message: true,
+          offeredPrice: true,
+          status: true,
+          createdAt: true,
+          acceptedAt: true,
+          sellerConfirmedAt: true,
+          buyerConfirmedAt: true,
+          completedAt: true,
+          sender: {
+            select: {
+              id: true,
+              name: true,
+              image: true,
+              instagramHandle: true,
+              ratingAverage: true,
+              ratingCount: true,
+            },
+          },
+          offeredItem: {
+            select: {
+              id: true,
+              title: true,
+              images: true,
+              status: true,
+            },
+          },
+        },
+      }),
+      !isOwner && listing.status === "ACTIVE"
+        ? prisma.item.findMany({
+            where: { ownerId: viewerId, status: "ACTIVE", id: { not: listing.id } },
+            orderBy: { createdAt: "desc" },
+            take: 30,
+            select: {
+              id: true,
+              title: true,
+              images: true,
+              condition: true,
+            },
+          })
+        : Promise.resolve([]),
+      isParticipant && listing.buyerId
+        ? prisma.user.findUnique({
+            where: { id: listing.buyerId },
+            select: { id: true, name: true, instagramHandle: true },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    return {
+      offers: offerRows.map((row) => ({
+        id: row.id,
+        offerType: row.offerType,
+        message: row.message,
+        offeredPrice: row.offeredPrice,
+        status: row.status,
+        createdAt: row.createdAt.toISOString(),
+        acceptedAt: row.acceptedAt ? row.acceptedAt.toISOString() : null,
+        sellerConfirmedAt: row.sellerConfirmedAt
+          ? row.sellerConfirmedAt.toISOString()
+          : null,
+        buyerConfirmedAt: row.buyerConfirmedAt
+          ? row.buyerConfirmedAt.toISOString()
+          : null,
+        completedAt: row.completedAt ? row.completedAt.toISOString() : null,
+        sender: {
+          id: row.sender.id,
+          name: row.sender.name?.trim() || fallbackName,
+          image: row.sender.image,
+          instagramHandle: row.sender.instagramHandle,
+          ratingAverage: row.sender.ratingAverage,
+          ratingCount: row.sender.ratingCount,
+        },
+        offeredItem: row.offeredItem
+          ? {
+              id: row.offeredItem.id,
+              title: row.offeredItem.title,
+              image: row.offeredItem.images[0] ?? null,
+              status: row.offeredItem.status,
+            }
+          : null,
+      })),
+      viewerActiveItems: activeItems.map((item) => ({
+        id: item.id,
+        title: item.title,
+        image: item.images[0] ?? null,
+        condition: item.condition,
+      })),
+      buyerSummary: buyerRow
+        ? {
+            id: buyerRow.id,
+            name: buyerRow.name?.trim() || fallbackName,
+            instagramHandle: buyerRow.instagramHandle,
+          }
+        : null,
+    };
+  } catch (error) {
+    logger.error("listing.offers.read", error);
+    return empty;
   }
 }
 

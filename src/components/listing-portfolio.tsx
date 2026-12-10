@@ -1,22 +1,31 @@
 import Image from "next/image";
 import { LocaleLink as Link } from "@/components/locale-link";
-import type { ItemStatus } from "@prisma/client";
+import type { ItemStatus, ListingType } from "@prisma/client";
+import type { Locale } from "@/lib/i18n/types";
+import { getListingTypeLabel } from "@/lib/labels";
+import { formatPrice } from "@/lib/utils";
 
 export type PortfolioItem = {
   id: string;
   title: string;
   image: string | null;
   status: ItemStatus;
+  listingType?: ListingType;
+  price?: number | null;
 };
 
 export function ListingPortfolio({
   items,
   soldLabel,
+  reservedLabel,
   emptyLabel,
+  locale = "tr",
 }: {
   items: PortfolioItem[];
   soldLabel: string;
+  reservedLabel?: string;
   emptyLabel: string;
+  locale?: Locale;
 }) {
   if (items.length === 0) {
     return (
@@ -47,6 +56,10 @@ export function ListingPortfolio({
               <span className="absolute top-3 right-3 rounded-full bg-foreground px-2.5 py-1 text-[11px] font-bold text-white">
                 {soldLabel}
               </span>
+            ) : item.status === "RESERVED" ? (
+              <span className="absolute top-3 right-3 rounded-full bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-slate-950">
+                {reservedLabel ?? "Anlaşıldı"}
+              </span>
             ) : null}
           </Link>
           <div className="p-4">
@@ -55,6 +68,20 @@ export function ListingPortfolio({
                 {item.title}
               </Link>
             </h2>
+            {item.listingType || (item.price !== undefined && item.price !== null) ? (
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                {item.listingType ? (
+                  <span className="rounded-full bg-[#fff4ee] px-2 py-0.5 font-semibold text-[#760009]">
+                    {getListingTypeLabel(item.listingType, locale)}
+                  </span>
+                ) : null}
+                {item.price !== undefined && item.price !== null ? (
+                  <span className="font-bold text-slate-900">
+                    {formatPrice(item.price, locale)}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </article>
       ))}

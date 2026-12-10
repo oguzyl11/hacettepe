@@ -53,6 +53,8 @@ async function PublicBody({ params }: { params: Promise<{ id: string }> }) {
         title: item.title,
         image: item.images[0] ?? null,
         status: item.status,
+        listingType: item.listingType,
+        price: item.price,
       }))}
     />
   );

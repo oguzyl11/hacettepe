@@ -37,6 +37,8 @@ export async function createItem(
     description: formData.get("description"),
     category: formData.get("category"),
     condition: formData.get("condition"),
+    listingType: formData.get("listingType") ?? "TRADE",
+    price: formData.get("price"),
   });
   if (!parsed.success) return { success: false, message: validationMessage(parsed.error) };
 
@@ -78,6 +80,7 @@ export async function deleteItem(formData: FormData): Promise<void> {
       select: { id: true, ownerId: true, status: true, images: true, rating: { select: { id: true } } },
     });
     if (!item || item.ownerId !== student.id) return;
+    if (item.status === "RESERVED") return;
 
     await prisma.item.delete({ where: { id: item.id } });
     if (item.status === "SOLD") {

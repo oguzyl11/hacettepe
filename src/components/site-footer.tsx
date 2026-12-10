@@ -3,7 +3,7 @@
 import { LocaleLink as Link } from "@/components/locale-link";
 import { useTranslation } from "@/lib/i18n/context";
 import { LanguageToggle } from "@/components/language-toggle";
-import { TepeliLogo } from "@/components/tepeli-logo";
+import { TakastepeLogo } from "@/components/tepeli-logo";
 
 export function SiteFooter() {
   const { t } = useTranslation();
@@ -12,7 +12,7 @@ export function SiteFooter() {
     <footer className="mt-auto border-t border-border bg-card">
       <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-4">
         <div>
-          <TepeliLogo markClassName="size-7" wordClassName="text-base" />
+          <TakastepeLogo markClassName="size-8" wordClassName="text-lg" />
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {t.footer.campusBarter}
           </p>
@@ -53,6 +53,14 @@ export function SiteFooter() {
                 className="text-muted-foreground hover:text-foreground"
               >
                 {t.common.nav.myListings}
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/takaslarim"
+                className="text-muted-foreground hover:text-foreground"
+              >
+                {t.common.nav.myTrades}
               </Link>
             </li>
             <li>

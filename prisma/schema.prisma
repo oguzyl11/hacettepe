@@ -112,7 +112,10 @@ model Item {
   description String        @db.Text
   category    ItemCategory
   condition   ItemCondition
-  images String[] @default([])
+  listingType ListingType   @default(TRADE)
+  /// Satış veya takas/satış ilanlarında TL cinsinden tam sayı fiyat.
+  price       Int?
+  images      String[]      @default([])
 
   status  ItemStatus @default(ACTIVE)
   buyerId String?
@@ -122,15 +125,18 @@ model Item {
   ownerId String
   owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
-  comments Comment[]
-  offers   Offer[]
-  rating   Rating?
+  comments            Comment[]
+  offers              Offer[]
+  offersAsOfferedItem Offer[]   @relation("OfferedItem")
+  rating              Rating?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([category])
+  @@index([listingType])
   @@index([ownerId])
+  @@index([buyerId])
   @@index([createdAt])
   @@index([status, createdAt])
 }
@@ -171,10 +177,20 @@ model Comment {
 }
 
 model Offer {
-  id      String      @id @default(cuid())
-  /// Teklif metni: ne verdiğini ve koşulları yazar.
-  message String      @db.Text
-  status  OfferStatus @default(PENDING)
+  id                String      @id @default(cuid())
+  offerType         OfferType   @default(TRADE)
+  /// Teklif metni: ne verdiğini, buluşma önerisini ve koşulları yazar.
+  message           String      @db.Text
+  /// Satın alma teklifinde önerilen fiyat (TL).
+  offeredPrice      Int?
+  /// Takas teklifinde önerilen kendi ilanı (isteğe bağlı).
+  offeredItemId     String?
+  offeredItem       Item?       @relation("OfferedItem", fields: [offeredItemId], references: [id], onDelete: SetNull)
+  status            OfferStatus @default(PENDING)
+  acceptedAt        DateTime?
+  sellerConfirmedAt DateTime?
+  buyerConfirmedAt  DateTime?
+  completedAt       DateTime?
 
   itemId String
   item   Item   @relation(fields: [itemId], references: [id], onDelete: Cascade)
@@ -188,6 +204,20 @@ model Offer {
   @@index([itemId])
   @@index([senderId])
   @@index([status])
+  @@index([itemId, status])
+  @@index([senderId, status])
+  @@index([offeredItemId])
+}
+
+enum ListingType {
+  TRADE
+  SALE
+  BOTH
+}
+
+enum OfferType {
+  TRADE
+  PURCHASE
 }
 
 enum ContactMethod {
@@ -217,9 +247,11 @@ enum OfferStatus {
   ACCEPTED
   REJECTED
   CANCELLED
+  COMPLETED
 }
 
 enum ItemStatus {
   ACTIVE
+  RESERVED
   SOLD
 }

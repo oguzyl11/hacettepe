@@ -27,11 +27,16 @@ export function DetailTabs({
 
   useEffect(() => {
     const open = () => setTab("messages");
-    window.addEventListener("tepeli-messages", open);
-    return () => window.removeEventListener("tepeli-messages", open);
+    window.addEventListener("takastepe-messages", open);
+    return () => window.removeEventListener("takastepe-messages", open);
   }, []);
 
-  const tabs: { id: TabId; label: string; icon: typeof SlidersHorizontal; count?: number }[] = [
+  const tabs: {
+    id: TabId;
+    label: string;
+    icon: typeof SlidersHorizontal;
+    count?: number;
+  }[] = [
     { id: "specs", label: specsLabel, icon: SlidersHorizontal },
     { id: "delivery", label: deliveryLabel, icon: MapPin },
     { id: "messages", label: messagesLabel, icon: MessageSquare, count: messageCount },
@@ -50,15 +55,17 @@ export function DetailTabs({
               tab === item.id ? "bg-white text-[#760009] shadow-sm" : "text-[#59413e]",
             )}
           >
-            <item.icon className="size-5" />
+            <item.icon className="size-4 sm:size-5" />
             {item.label}
             {item.count !== undefined ? (
-              <span className="rounded-full bg-[#760009] px-1.5 text-[11px] text-white">{item.count}</span>
+              <span className="rounded-full bg-[#760009] px-1.5 text-[11px] text-white">
+                {item.count}
+              </span>
             ) : null}
           </button>
         ))}
       </div>
-      <div className="p-5 sm:p-8">
+      <div className="p-4 sm:p-8">
         {tab === "specs" ? specs : null}
         {tab === "delivery" ? delivery : null}
         {tab === "messages" ? messages : null}
@@ -72,8 +79,9 @@ export function OfferButton({ label }: { label: string }) {
     <button
       type="button"
       onClick={() => {
-        window.dispatchEvent(new Event("tepeli-messages"));
-        document.getElementById("mesajlar")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document
+          .getElementById("teklif-paneli")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
       }}
       className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#991b1b] text-sm font-bold text-white shadow-md transition-colors hover:bg-[#760009]"
     >

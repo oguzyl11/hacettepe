@@ -25,7 +25,13 @@ export async function deleteAccount(formData: FormData): Promise<void> {
       ...(user?.image ? [user.image] : []),
       ...items.flatMap((item) => item.images),
     ];
-    await prisma.user.delete({ where: { id: student.id } });
+    await prisma.$transaction([
+      prisma.item.updateMany({
+        where: { buyerId: student.id, status: "RESERVED" },
+        data: { status: "ACTIVE", buyerId: null },
+      }),
+      prisma.user.delete({ where: { id: student.id } }),
+    ]);
     await Promise.all(
       sellerIds.map(async (sellerId) => {
         const aggregate = await prisma.rating.aggregate({
