@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { ShieldCheck } from "lucide-react";
 import { AuthSecurityNote, SignInForm } from "@/components/sign-in-form";
-import { TepeliLogo } from "@/components/tepeli-logo";
+import { TakastepeVerticalLogo } from "@/components/tepeli-logo";
 import { dictionaryFor } from "@/lib/i18n/server";
 import { isLocale } from "@/lib/locale";
 import { safeRedirectPath } from "@/lib/utils";
@@ -21,7 +21,7 @@ export default async function SignInPage({
       <div className="w-full max-w-md">
         <div className="rounded-xl bg-white p-5 shadow-xl md:p-8">
           <div className="mb-5 flex flex-col items-center text-center">
-            <TepeliLogo markClassName="size-10" wordClassName="text-4xl" />
+            <TakastepeVerticalLogo />
             <p className="mt-2 max-w-xs text-xs text-[#59413e]">{t.auth.tagline}</p>
           </div>
           <div className="mb-5 flex items-start gap-2 rounded-lg bg-[#dce9ff] p-3 shadow-sm">

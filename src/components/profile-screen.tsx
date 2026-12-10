@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Image from "next/image";
+import { ArrowLeftRight, Star } from "lucide-react";
 import { LocaleLink as Link } from "@/components/locale-link";
 import { LocaleSwitchLink } from "@/components/locale-switch-link";
 import { ContactMethod } from "@prisma/client";
@@ -9,8 +11,10 @@ import { ListingPortfolio, type PortfolioItem } from "@/components/listing-portf
 import { InstagramLink } from "@/components/instagram-link";
 import { Button } from "@/components/ui/button";
 import { emptyActionState } from "@/lib/action-state";
+import type { PurchasedItemSummary } from "@/lib/activity";
 import { useTranslation } from "@/lib/i18n/context";
-import { cn } from "@/lib/utils";
+import { getListingTypeLabel } from "@/lib/labels";
+import { cn, formatDate, formatPrice } from "@/lib/utils";
 
 export function ProfileScreen({
   name,
@@ -23,6 +27,7 @@ export function ProfileScreen({
   ratingCount,
   soldCount,
   posts,
+  purchased = [],
   showEmail,
 }: {
   name: string;
@@ -35,6 +40,7 @@ export function ProfileScreen({
   ratingCount: number;
   soldCount: number;
   posts: PortfolioItem[];
+  purchased?: PurchasedItemSummary[];
   showEmail: boolean;
 }) {
   const { t, locale } = useTranslation();
@@ -92,6 +98,15 @@ export function ProfileScreen({
                 >
                   {t.profile.editProfile}
                 </button>
+              ) : null}
+              {showEmail ? (
+                <Link
+                  href="/takaslarim"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-1.5 text-sm font-semibold text-primary hover:bg-primary/10"
+                >
+                  <ArrowLeftRight className="size-4" />
+                  {t.profile.viewTrades}
+                </Link>
               ) : null}
               {showEmail ? (
                 <Link
@@ -193,8 +208,106 @@ export function ProfileScreen({
 
       <section className="mt-8">
         <h2 className="mb-4 font-display text-xl font-bold">{t.profile.portfolio}</h2>
-        <ListingPortfolio items={posts} soldLabel={t.itemDetail.sold} emptyLabel={t.profile.noListingsYet} />
+        <ListingPortfolio
+          items={posts}
+          soldLabel={t.itemDetail.sold}
+          reservedLabel={t.itemDetail.reserved}
+          emptyLabel={t.profile.noListingsYet}
+          locale={locale}
+        />
       </section>
+
+      {showEmail ? (
+        <section className="mt-10">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-xl font-bold">{t.profile.purchasedItems}</h2>
+            <Link
+              href="/takaslarim"
+              className="text-sm font-semibold text-primary hover:underline"
+            >
+              {t.trades.viewAllTrades}
+            </Link>
+          </div>
+          {purchased.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border bg-card px-4 py-12 text-center text-sm text-muted-foreground">
+              {t.profile.noPurchasedYet}
+            </p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {purchased.map((item) => (
+                <article
+                  key={item.id}
+                  className="flex flex-col justify-between overflow-hidden rounded-xl border border-emerald-200 bg-card"
+                >
+                  <Link
+                    href={`/ilan/${item.id}`}
+                    className="relative block aspect-[4/3] bg-muted"
+                  >
+                    {item.image ? (
+                      <Image
+                        src={item.image}
+                        alt={item.title}
+                        fill
+                        sizes="(min-width: 1024px) 320px, 50vw"
+                        className="object-cover"
+                      />
+                    ) : null}
+                    <span className="absolute top-3 right-3 rounded-full bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white">
+                      {t.trades.roleBuyer}
+                    </span>
+                  </Link>
+                  <div className="space-y-2 p-4">
+                    <h3 className="font-display line-clamp-2 text-base font-semibold">
+                      <Link href={`/ilan/${item.id}`} className="hover:text-primary">
+                        {item.title}
+                      </Link>
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <span className="rounded-full bg-[#fff4ee] px-2 py-0.5 font-semibold text-[#760009]">
+                        {getListingTypeLabel(item.listingType, locale)}
+                      </span>
+                      {item.price !== null ? (
+                        <span className="font-bold text-slate-900">
+                          {formatPrice(item.price, locale)}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {t.trades.sellerLabel}:{" "}
+                      <Link
+                        href={`/profil/${item.owner.id}`}
+                        className="font-semibold text-foreground hover:text-primary"
+                      >
+                        {item.owner.name}
+                      </Link>
+                      {item.soldAt ? ` · ${formatDate(item.soldAt, locale)}` : ""}
+                    </p>
+                    <div className="border-t border-slate-100 pt-2 text-xs">
+                      {item.ratingScore !== null ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+                          <Star className="size-3.5 fill-amber-500 text-amber-500" />
+                          {t.trades.yourRating.replace(
+                            "{score}",
+                            String(item.ratingScore),
+                          )}
+                        </span>
+                      ) : (
+                        <Link
+                          href={`/ilan/${item.id}#teklif-paneli`}
+                          className="inline-flex items-center gap-1 font-bold text-primary hover:underline"
+                        >
+                          <Star className="size-3.5" />
+                          {t.trades.rateNow}
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

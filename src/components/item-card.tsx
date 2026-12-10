@@ -2,11 +2,14 @@ import Image from "next/image";
 import { LocaleLink as Link } from "@/components/locale-link";
 import { MapPin } from "lucide-react";
 import { ItemCondition } from "@prisma/client";
-import { InstagramLink } from "@/components/instagram-link";
-import { getCategoryLabel, getConditionLabel } from "@/lib/labels";
+import {
+  getCategoryLabel,
+  getConditionLabel,
+  getListingTypeLabel,
+} from "@/lib/labels";
 import type { Listing } from "@/lib/listings";
 import type { Locale } from "@/lib/i18n/types";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, formatPrice } from "@/lib/utils";
 
 const conditionTone: Record<ItemCondition, string> = {
   YENI_GIBI: "bg-emerald-700 text-white",
@@ -19,17 +22,18 @@ export function ItemCard({
   listing,
   locale = "tr",
   soldLabel,
+  reservedLabel,
   scoreLabel,
   locationLabel,
-  reachLabel,
   viewLabel,
 }: {
   listing: Listing;
   locale?: Locale;
   soldLabel: string;
+  reservedLabel?: string;
   scoreLabel: string;
   locationLabel: string;
-  reachLabel: string;
+  reachLabel?: string;
   viewLabel: string;
 }) {
   const score =
@@ -63,6 +67,10 @@ export function ItemCard({
           <span className="absolute top-3 right-3 rounded-md bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
             {soldLabel}
           </span>
+        ) : listing.status === "RESERVED" ? (
+          <span className="absolute top-3 right-3 rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 shadow-sm">
+            {reservedLabel ?? "Anlaşıldı"}
+          </span>
         ) : null}
       </Link>
       <div className="flex flex-1 flex-col justify-between space-y-3 p-4">
@@ -78,7 +86,19 @@ export function ItemCard({
               {listing.title}
             </h2>
           </Link>
-          <p className="mt-1 line-clamp-2 text-xs text-slate-500">{listing.description}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-[#fff4ee] px-2 py-0.5 text-[11px] font-bold text-[#760009]">
+              {getListingTypeLabel(listing.listingType, locale)}
+            </span>
+            {listing.price !== null ? (
+              <span className="text-sm font-extrabold text-slate-900">
+                {formatPrice(listing.price, locale)}
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-1.5 line-clamp-2 text-xs text-slate-500">
+            {listing.description}
+          </p>
           {score ? (
             <p className="mt-2 text-xs font-semibold text-slate-700">{score}</p>
           ) : null}
@@ -96,20 +116,12 @@ export function ItemCard({
               {listing.owner.name}
             </Link>
           </div>
-          {listing.owner.instagramHandle ? (
-            <InstagramLink
-              handle={listing.owner.instagramHandle}
-              label={reachLabel}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-primary"
-            />
-          ) : (
-            <Link
-              href={`/ilan/${listing.id}`}
-              className="flex w-full items-center justify-center rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-primary"
-            >
-              {viewLabel}
-            </Link>
-          )}
+          <Link
+            href={`/ilan/${listing.id}`}
+            className="flex w-full items-center justify-center rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-primary"
+          >
+            {viewLabel}
+          </Link>
         </div>
       </div>
     </article>

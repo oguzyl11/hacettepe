@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { ContactMethod } from "@prisma/client";
 import { ProfileScreen } from "@/components/profile-screen";
 import { SignInPrompt } from "@/components/sign-in-prompt";
-import { getMyListings } from "@/lib/activity";
+import { getMyListings, getMyPurchasedItems } from "@/lib/activity";
 import { currentStudent } from "@/lib/current-student";
 import { getServerDictionary } from "@/lib/i18n/server";
 import { logger } from "@/lib/logger";
@@ -51,12 +51,15 @@ async function ProfileBody() {
     }
   }
 
-  const { items, unavailable } = await getMyListings(student.id);
+  const [{ items, unavailable }, purchasedResult] = await Promise.all([
+    getMyListings(student.id),
+    getMyPurchasedItems(student.id),
+  ]);
   const defaultName = t.common.studentName;
 
   return (
     <div className="space-y-4">
-      {unavailable ? (
+      {unavailable || purchasedResult.unavailable ? (
         <p className="rounded-xl border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground">
           {t.catalog.unavailable}
         </p>
@@ -72,11 +75,14 @@ async function ProfileBody() {
         ratingCount={user?.ratingCount ?? 0}
         soldCount={user?.soldCount ?? 0}
         showEmail
+        purchased={purchasedResult.items}
         posts={items.map((item) => ({
           id: item.id,
           title: item.title,
           image: item.images[0] ?? null,
           status: item.status,
+          listingType: item.listingType,
+          price: item.price,
         }))}
       />
     </div>

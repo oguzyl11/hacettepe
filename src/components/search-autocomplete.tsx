@@ -655,6 +655,7 @@ export function SearchAutocomplete({
 }
 
 export function MobileSearchToggle() {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
   return (
@@ -662,14 +663,14 @@ export function MobileSearchToggle() {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label={open ? "Aramayı kapat" : "Arama yap"}
-        className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+        aria-label={open ? t.search.clearSearch : t.search.submit}
+        className="grid size-9 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 hover:text-foreground transition-colors"
       >
         {open ? <X className="size-4" /> : <Search className="size-4" />}
       </button>
 
       {open && (
-        <div className="absolute top-16 right-0 left-0 z-40 border-b border-border bg-card px-4 py-3 shadow-lg">
+        <div className="absolute top-full right-0 left-0 z-40 border-b border-border bg-card px-3 py-3 shadow-lg sm:px-4">
           <SearchAutocomplete autoFocus onNavigate={() => setOpen(false)} />
         </div>
       )}

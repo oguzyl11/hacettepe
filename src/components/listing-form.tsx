@@ -6,14 +6,17 @@ import {
   ArrowLeftRight,
   AtSign,
   BadgeCheck,
+  Banknote,
   CloudUpload,
   Eye,
   MapPin,
   Send,
   Shield,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
+import type { ListingType } from "@prisma/client";
 import { createItem } from "@/app/actions/item";
 import { emptyActionState } from "@/lib/action-state";
 import {
@@ -21,9 +24,10 @@ import {
   conditions,
   getCategoryLabel,
   getConditionLabel,
+  getListingTypeLabel,
 } from "@/lib/labels";
 import { useTranslation } from "@/lib/i18n/context";
-import { cn } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
 
 const titleMaxLength = 80;
 const descriptionMinLength = 10;
@@ -51,8 +55,12 @@ export function ListingForm({
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState(categories[0]);
   const [condition, setCondition] = useState(conditions[0]);
+  const [listingType, setListingType] = useState<ListingType>("TRADE");
+  const [priceInput, setPriceInput] = useState("");
   const [description, setDescription] = useState("");
   const [previews, setPreviews] = useState<Preview[]>([]);
+  const parsedPreviewPrice = Number.parseInt(priceInput, 10);
+  const showPriceField = listingType === "SALE" || listingType === "BOTH";
 
   useEffect(() => {
     const urls = previewUrls;
@@ -132,11 +140,94 @@ export function ListingForm({
 
         <section className="flex flex-col gap-4 rounded-xl bg-white p-5 shadow-sm">
           <SectionHeading index="2" title={t.newListing.tradeTitle} hint={t.newListing.tradeHint} />
-          <div className="rounded-lg bg-[#eff4ff] p-4 shadow-[inset_0_0_0_2px_#760009]">
-            <ArrowLeftRight className="size-6 text-[#904d00]" />
-            <p className="mt-2 text-base font-semibold text-[#0b1c30]">{t.newListing.tradeOnly}</p>
-            <p className="text-xs text-[#59413e]">{t.newListing.tradeOnlyHint}</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {(
+              [
+                {
+                  value: "TRADE" as const,
+                  icon: ArrowLeftRight,
+                  title: t.newListing.tradeOnly,
+                  hint: t.newListing.tradeOnlyHint,
+                },
+                {
+                  value: "SALE" as const,
+                  icon: Banknote,
+                  title: t.newListing.saleOnly,
+                  hint: t.newListing.saleOnlyHint,
+                },
+                {
+                  value: "BOTH" as const,
+                  icon: Sparkles,
+                  title: t.newListing.bothType,
+                  hint: t.newListing.bothTypeHint,
+                },
+              ]
+            ).map((option) => {
+              const selected = listingType === option.value;
+              return (
+                <label key={option.value} className="cursor-pointer">
+                  <input
+                    type="radio"
+                    name="listingType"
+                    value={option.value}
+                    checked={selected}
+                    onChange={() => setListingType(option.value)}
+                    className="sr-only"
+                  />
+                  <div
+                    className={cn(
+                      "flex h-full flex-col rounded-xl p-4 transition-all",
+                      selected
+                        ? "bg-[#eff4ff] shadow-[inset_0_0_0_2px_#760009]"
+                        : "border border-slate-200 bg-white hover:bg-slate-50",
+                    )}
+                  >
+                    <option.icon
+                      className={cn(
+                        "size-5",
+                        selected ? "text-[#760009]" : "text-slate-500",
+                      )}
+                    />
+                    <p className="mt-2 text-sm font-bold text-[#0b1c30]">
+                      {option.title}
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-[#59413e]">
+                      {option.hint}
+                    </p>
+                  </div>
+                </label>
+              );
+            })}
           </div>
+          {showPriceField ? (
+            <label
+              htmlFor="price"
+              className="flex flex-col gap-1 text-sm font-semibold text-[#0b1c30]"
+            >
+              <span>
+                {t.newListing.priceLabel}{" "}
+                {listingType === "SALE" ? (
+                  <span className="text-[#760009]">*</span>
+                ) : null}
+              </span>
+              <input
+                id="price"
+                name="price"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={1000000}
+                required={listingType === "SALE"}
+                value={priceInput}
+                onChange={(event) => setPriceInput(event.target.value)}
+                placeholder={t.newListing.pricePlaceholder}
+                className={fieldClass}
+              />
+              <span className="text-xs font-normal text-[#59413e]">
+                {t.newListing.priceHint}
+              </span>
+            </label>
+          ) : null}
         </section>
 
         <section className="flex flex-col gap-4 rounded-xl bg-white p-5 shadow-sm">
@@ -327,6 +418,16 @@ export function ListingForm({
             <h3 className="line-clamp-2 text-base font-semibold text-[#0b1c30]">
               {title.trim() || t.newListing.previewEmpty}
             </h3>
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span className="rounded-full bg-[#ffdcc3] px-2 py-0.5 text-[11px] font-bold text-[#663500]">
+                {getListingTypeLabel(listingType, locale)}
+              </span>
+              {showPriceField && Number.isFinite(parsedPreviewPrice) && parsedPreviewPrice > 0 ? (
+                <span className="text-sm font-extrabold text-[#760009]">
+                  {formatPrice(parsedPreviewPrice, locale)}
+                </span>
+              ) : null}
+            </div>
             {description.trim() ? (
               <p className="line-clamp-2 text-xs text-[#59413e]">{description}</p>
             ) : null}

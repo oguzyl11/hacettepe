@@ -2,18 +2,36 @@ import { Suspense, type ReactNode } from "react";
 import { LocaleLink as Link } from "@/components/locale-link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { BadgeCheck, ChevronRight, Library, MapPin, ShieldCheck, Star, Utensils } from "lucide-react";
+import {
+  BadgeCheck,
+  ChevronRight,
+  Library,
+  MapPin,
+  ShieldCheck,
+  Star,
+  Utensils,
+} from "lucide-react";
 import { CommentSection } from "@/components/comment-section";
 import { DeleteListingForm } from "@/components/delete-listing-form";
-import { DetailTabs, OfferButton } from "@/components/detail-tabs";
+import { DetailTabs } from "@/components/detail-tabs";
 import { Gallery } from "@/components/gallery";
 import { InstagramLink } from "@/components/instagram-link";
 import { ItemCard } from "@/components/item-card";
+import { OfferPanel } from "@/components/offer-panel";
 import { currentStudent } from "@/lib/current-student";
-import { getCategoryLabel, getConditionLabel } from "@/lib/labels";
-import { getListing, getListings } from "@/lib/listings";
+import {
+  getCategoryLabel,
+  getConditionLabel,
+  getItemStatusLabel,
+  getListingTypeLabel,
+} from "@/lib/labels";
+import {
+  getListing,
+  getListings,
+  getListingTradeContext,
+} from "@/lib/listings";
 import { getServerDictionary } from "@/lib/i18n/server";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatPrice } from "@/lib/utils";
 
 export default function ItemPage({
   params,
@@ -21,7 +39,7 @@ export default function ItemPage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <main className="mx-auto w-full max-w-7xl flex-1 bg-[#f8f9ff] px-4 py-6 sm:px-6">
+    <main className="mx-auto w-full max-w-7xl flex-1 bg-[#f8f9ff] px-3 py-5 sm:px-6 sm:py-6">
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-white" />}>
         <ItemBody params={params} />
       </Suspense>
@@ -47,13 +65,24 @@ async function ItemBody({ params }: { params: Promise<{ id: string }> }) {
   }
   if (!listing) notFound();
 
-  const related = await getListings({ category: listing.category });
+  const [related, tradeContext] = await Promise.all([
+    getListings({ category: listing.category }),
+    getListingTradeContext(listing, student?.id ?? null),
+  ]);
   const similar = related.unavailable
     ? []
     : related.listings.filter((item) => item.id !== listing.id).slice(0, 4);
   const commentMode = student ? "ready" : "signin";
   const categoryLabel = getCategoryLabel(listing.category, locale);
   const conditionLabel = getConditionLabel(listing.condition, locale);
+  const listingTypeLabel = getListingTypeLabel(listing.listingType, locale);
+  const statusLabel = getItemStatusLabel(listing.status, locale);
+  const tradeBadge =
+    listing.listingType === "SALE"
+      ? t.itemDetail.forSale
+      : listing.listingType === "BOTH"
+        ? t.itemDetail.tradeOrSale
+        : t.itemDetail.tradeOpen;
   const score =
     listing.owner.ratingCount > 0
       ? t.profile.score.replace("{score}", listing.owner.ratingAverage.toFixed(1))
@@ -69,11 +98,12 @@ async function ItemBody({ params }: { params: Promise<{ id: string }> }) {
   const facts = [
     { label: t.catalog.category, value: categoryLabel },
     { label: t.catalog.condition, value: conditionLabel },
+    { label: t.itemDetail.listingTypeLabel, value: listingTypeLabel },
+    ...(listing.price !== null
+      ? [{ label: t.itemDetail.priceLabel, value: formatPrice(listing.price, locale) }]
+      : []),
     { label: t.itemDetail.postedOn, value: formatDate(listing.createdAt, locale) },
-    {
-      label: t.itemDetail.statusLabel,
-      value: listing.status === "SOLD" ? t.itemDetail.sold : t.itemDetail.active,
-    },
+    { label: t.itemDetail.statusLabel, value: statusLabel },
     { label: t.itemDetail.messages, value: String(listing.commentCount) },
     { label: t.itemDetail.rating, value: score },
   ];
@@ -90,10 +120,11 @@ async function ItemBody({ params }: { params: Promise<{ id: string }> }) {
             {categoryLabel}
           </Link>
           <ChevronRight className="size-3.5" />
-          <span className="max-w-64 truncate text-[#0b1c30]">{listing.title}</span>
+          <span className="max-w-52 truncate text-[#0b1c30] sm:max-w-64">{listing.title}</span>
         </nav>
         <p className="text-xs text-[#8d706d]">
-          {t.itemDetail.listingNo} {listing.id.slice(-6).toLocaleUpperCase(locale)} · {formatDate(listing.createdAt, locale)}
+          {t.itemDetail.listingNo} {listing.id.slice(-6).toLocaleUpperCase(locale)} ·{" "}
+          {formatDate(listing.createdAt, locale)}
         </p>
       </div>
 
@@ -103,10 +134,10 @@ async function ItemBody({ params }: { params: Promise<{ id: string }> }) {
             images={listing.images}
             title={listing.title}
             conditionLabel={conditionLabel}
-            tradeLabel={t.itemDetail.tradeOpen}
+            tradeLabel={tradeBadge}
             photoLabel={t.itemDetail.photoIndex}
           />
-          <div className="flex gap-4 rounded-xl border border-[#c6c6cd]/40 bg-[#dce9ff] p-4">
+          <div className="flex gap-3 rounded-xl border border-[#c6c6cd]/40 bg-[#dce9ff] p-4 sm:gap-4">
             <ShieldCheck className="mt-0.5 size-6 shrink-0 text-[#0058be]" />
             <div>
               <p className="text-sm font-bold text-[#0b1c30]">
@@ -122,33 +153,73 @@ async function ItemBody({ params }: { params: Promise<{ id: string }> }) {
 
         <div className="flex flex-col gap-4 lg:col-span-5">
           <div className="rounded-xl bg-white p-5 shadow-sm sm:p-6">
-            <span className="inline-flex rounded-full bg-[#ffdcc3] px-2.5 py-1 text-[11px] font-bold tracking-wide text-[#663500] uppercase">
-              {categoryLabel}
-            </span>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#0b1c30] sm:text-3xl">{listing.title}</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex rounded-full bg-[#ffdcc3] px-2.5 py-1 text-[11px] font-bold tracking-wide text-[#663500] uppercase">
+                {categoryLabel}
+              </span>
+              <span className="inline-flex rounded-full bg-[#eff4ff] px-2.5 py-1 text-[11px] font-bold text-[#760009]">
+                {listingTypeLabel}
+              </span>
+              {listing.status === "RESERVED" ? (
+                <span className="inline-flex rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-slate-950">
+                  {t.itemDetail.reserved}
+                </span>
+              ) : listing.status === "SOLD" ? (
+                <span className="inline-flex rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white">
+                  {t.itemDetail.sold}
+                </span>
+              ) : null}
+            </div>
+            <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#0b1c30] sm:text-3xl">
+              {listing.title}
+            </h1>
+            {listing.price !== null ? (
+              <p className="mt-2 font-display text-2xl font-extrabold text-[#760009]">
+                {formatPrice(listing.price, locale)}
+              </p>
+            ) : null}
             <p className="mt-2 inline-flex items-center gap-1 text-sm text-[#59413e]">
               <MapPin className="size-4 text-[#760009]" />
               {t.common.location}
             </p>
             <div className="mt-4 rounded-xl border border-[#ffdcc3] bg-[#fff4ee] p-4">
-              <p className="text-xs font-bold tracking-wide text-[#663500] uppercase">{t.itemDetail.ownerNote}</p>
-              <p className="mt-2 line-clamp-4 text-sm leading-6 text-[#0b1c30]">{listing.description}</p>
+              <p className="text-xs font-bold tracking-wide text-[#663500] uppercase">
+                {t.itemDetail.ownerNote}
+              </p>
+              <p className="mt-2 line-clamp-4 text-sm leading-6 text-[#0b1c30]">
+                {listing.description}
+              </p>
             </div>
           </div>
+
+          <OfferPanel
+            listing={listing}
+            viewerId={student?.id ?? null}
+            offers={tradeContext.offers}
+            viewerActiveItems={tradeContext.viewerActiveItems}
+            buyerSummary={tradeContext.buyerSummary}
+          />
 
           <div className="rounded-xl bg-white p-5 shadow-sm">
             <div className="flex items-center gap-3">
               {listing.owner.image ? (
                 // Profile photos are served from this app or Blob; the frame fixes the size.
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={listing.owner.image} alt="" className="size-12 rounded-full object-cover" />
+                <img
+                  src={listing.owner.image}
+                  alt=""
+                  className="size-12 rounded-full object-cover"
+                />
               ) : (
                 <span className="grid size-12 place-items-center rounded-full bg-[#991b1b] text-sm font-bold text-white">
                   {initials}
                 </span>
               )}
               <div className="min-w-0">
-                <Link href={`/profil/${listing.owner.id}`} className="inline-flex items-center gap-1 font-bold text-[#0b1c30] hover:text-[#760009]">
+                <Link
+                  href={`/profil/${listing.owner.id}`}
+                  className="inline-flex items-center gap-1 font-bold text-[#0b1c30] hover:text-[#760009]"
+                >
                   <span className="truncate">{listing.owner.name}</span>
                   <BadgeCheck className="size-4 shrink-0 text-[#0058be]" />
                 </Link>
@@ -162,16 +233,23 @@ async function ItemBody({ params }: { params: Promise<{ id: string }> }) {
                 </p>
               </div>
             </div>
-            <p className="mt-3 text-xs font-medium text-[#0058be]">{t.itemDetail.verifiedStudent}</p>
+            <p className="mt-3 text-xs font-medium text-[#0058be]">
+              {t.itemDetail.verifiedStudent}
+            </p>
             <div className="mt-4 space-y-2">
               <InstagramLink
                 handle={listing.owner.instagramHandle}
                 label={t.profile.viewInstagram}
                 className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#c6c6cd] text-sm font-semibold text-[#0b1c30] hover:bg-[#f8f9ff]"
               />
-              {listing.status === "ACTIVE" ? <OfferButton label={t.itemDetail.offer} /> : null}
               {student?.id === listing.owner.id ? (
-                <DeleteListingForm itemId={listing.id} label={t.itemDetail.deleteListing} />
+                listing.status === "RESERVED" ? (
+                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    {t.itemDetail.cannotDeleteReserved}
+                  </p>
+                ) : (
+                  <DeleteListingForm itemId={listing.id} label={t.itemDetail.deleteListing} />
+                )
               ) : null}
             </div>
           </div>
@@ -190,7 +268,9 @@ async function ItemBody({ params }: { params: Promise<{ id: string }> }) {
               <dl className="mt-4 grid gap-3 sm:grid-cols-2">
                 {facts.map((fact) => (
                   <div key={fact.label} className="rounded-xl bg-[#f8f9ff] px-4 py-3">
-                    <dt className="text-[11px] font-bold tracking-wide text-[#8d706d] uppercase">{fact.label}</dt>
+                    <dt className="text-[11px] font-bold tracking-wide text-[#8d706d] uppercase">
+                      {fact.label}
+                    </dt>
                     <dd className="mt-1 text-sm font-semibold text-[#0b1c30]">{fact.value}</dd>
                   </div>
                 ))}
@@ -198,20 +278,38 @@ async function ItemBody({ params }: { params: Promise<{ id: string }> }) {
             </div>
             <div>
               <h2 className="text-lg font-semibold text-[#0b1c30]">{t.itemDetail.ownerNote}</h2>
-              <p className="mt-3 text-sm leading-7 whitespace-pre-wrap text-[#0b1c30]">{listing.description}</p>
+              <p className="mt-3 text-sm leading-7 whitespace-pre-wrap text-[#0b1c30]">
+                {listing.description}
+              </p>
             </div>
           </div>
         }
         delivery={
           <div className="space-y-4">
             <div>
-              <h2 className="text-lg font-semibold text-[#0b1c30]">{t.itemDetail.deliveryTitle}</h2>
-              <p className="mt-2 text-sm leading-6 text-[#59413e]">{t.itemDetail.deliveryText}</p>
+              <h2 className="text-lg font-semibold text-[#0b1c30]">
+                {t.itemDetail.deliveryTitle}
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-[#59413e]">
+                {t.itemDetail.deliveryText}
+              </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <MeetCard icon={<Library className="size-5" />} title={t.itemDetail.meetLibrary} text={t.itemDetail.meetLibraryText} />
-              <MeetCard icon={<Utensils className="size-5" />} title={t.itemDetail.meetDining} text={t.itemDetail.meetDiningText} />
-              <MeetCard icon={<MapPin className="size-5" />} title={t.itemDetail.meetCampus} text={t.itemDetail.meetCampusText} />
+              <MeetCard
+                icon={<Library className="size-5" />}
+                title={t.itemDetail.meetLibrary}
+                text={t.itemDetail.meetLibraryText}
+              />
+              <MeetCard
+                icon={<Utensils className="size-5" />}
+                title={t.itemDetail.meetDining}
+                text={t.itemDetail.meetDiningText}
+              />
+              <MeetCard
+                icon={<MapPin className="size-5" />}
+                title={t.itemDetail.meetCampus}
+                text={t.itemDetail.meetCampusText}
+              />
             </div>
           </div>
         }
@@ -223,8 +321,6 @@ async function ItemBody({ params }: { params: Promise<{ id: string }> }) {
             viewerId={student?.id ?? null}
             ownerId={listing.owner.id}
             status={listing.status}
-            buyerId={listing.buyerId}
-            ratingScore={listing.ratingScore}
           />
         }
       />
@@ -233,7 +329,10 @@ async function ItemBody({ params }: { params: Promise<{ id: string }> }) {
         <section className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-[#0b1c30]">{t.itemDetail.similarTitle}</h2>
-            <Link href={`/?kategori=${listing.category}#ilanlar`} className="text-sm font-semibold text-[#760009]">
+            <Link
+              href={`/?kategori=${listing.category}#ilanlar`}
+              className="text-sm font-semibold text-[#760009]"
+            >
               {t.home.seeAllListings}
             </Link>
           </div>
@@ -244,9 +343,9 @@ async function ItemBody({ params }: { params: Promise<{ id: string }> }) {
                 listing={item}
                 locale={locale}
                 soldLabel={t.itemDetail.sold}
+                reservedLabel={t.itemDetail.reserved}
                 scoreLabel={t.profile.score}
                 locationLabel={t.common.location}
-                reachLabel={t.catalog.reachInstagram}
                 viewLabel={t.catalog.viewListing}
               />
             ))}
@@ -257,7 +356,15 @@ async function ItemBody({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-function MeetCard({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
+function MeetCard({
+  icon,
+  title,
+  text,
+}: {
+  icon: ReactNode;
+  title: string;
+  text: string;
+}) {
   return (
     <div className="rounded-xl bg-[#f8f9ff] p-4">
       <div className="mb-2 text-[#760009]">{icon}</div>

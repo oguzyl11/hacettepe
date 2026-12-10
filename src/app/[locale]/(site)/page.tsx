@@ -1,15 +1,14 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import { LocaleLink as Link } from "@/components/locale-link";
-import { ArrowRight, BadgeCheck, BookOpen, Plus, ShieldCheck } from "lucide-react";
-import { InstagramMark } from "@/components/instagram-mark";
+import { ArrowLeftRight, ArrowRight, BadgeCheck, BookOpen, Plus, ShieldCheck } from "lucide-react";
 import { ItemCatalog } from "@/components/item-catalog";
 import { categories, getCategoryLabel, isItemCategory } from "@/lib/labels";
 import { getRecentListings } from "@/lib/listings";
 import { dictionaryFor } from "@/lib/i18n/server";
 import { isLocale } from "@/lib/locale";
 import type { Dictionary, Locale } from "@/lib/i18n/types";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatPrice } from "@/lib/utils";
 
 const heroCategories = 4;
 
@@ -21,6 +20,7 @@ export default async function Home({
   searchParams: Promise<{
     kategori?: string;
     durum?: string;
+    tur?: string;
     q?: string;
     sayfa?: string;
   }>;
@@ -30,9 +30,9 @@ export default async function Home({
   const { t } = dictionaryFor(locale);
 
   return (
-    <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-10 sm:px-6">
-      <section className="grid items-stretch gap-4 pt-5 pb-2 md:grid-cols-12">
-        <div className="relative flex min-h-[340px] flex-col justify-between overflow-hidden rounded-2xl border border-[#45090e]/40 bg-gradient-to-br from-[#800f18] via-[#a81c26] to-[#45090e] p-6 text-white shadow-md sm:p-8 md:col-span-8">
+    <main className="mx-auto w-full max-w-7xl flex-1 px-3 pb-10 sm:px-6">
+      <section className="grid items-stretch gap-4 pt-4 pb-2 sm:pt-5 md:grid-cols-12">
+        <div className="relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-2xl border border-[#45090e]/40 bg-gradient-to-br from-[#800f18] via-[#a81c26] to-[#45090e] p-5 text-white shadow-md sm:min-h-[340px] sm:p-8 md:col-span-8">
           <div className="pointer-events-none absolute -top-16 -right-16 size-72 rounded-full bg-rose-400/20 blur-3xl" />
           <div className="pointer-events-none absolute bottom-[-5rem] left-1/3 size-80 rounded-full bg-amber-500/15 blur-3xl" />
           <p className="relative z-10 inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1 text-xs font-black tracking-wide text-slate-950 uppercase">
@@ -96,12 +96,12 @@ export default async function Home({
               text: t.home.step1Desc,
             },
             {
-              icon: BadgeCheck,
+              icon: ArrowLeftRight,
               title: t.home.step2Title,
               text: t.home.step2Desc,
             },
             {
-              icon: InstagramMark,
+              icon: ShieldCheck,
               title: t.home.step3Title,
               text: t.home.step3Desc,
             },
@@ -204,7 +204,14 @@ async function RecentShowcase({
                   <span className="block text-[10px] text-slate-400">
                     {getCategoryLabel(listing.category, locale)} · {t.common.location} ·{" "}
                     {formatDate(listing.createdAt, locale)}
-                    {listing.status === "SOLD" ? ` · ${t.itemDetail.sold}` : ""}
+                    {listing.price !== null
+                      ? ` · ${formatPrice(listing.price, locale)}`
+                      : ""}
+                    {listing.status === "SOLD"
+                      ? ` · ${t.itemDetail.sold}`
+                      : listing.status === "RESERVED"
+                        ? ` · ${t.itemDetail.reserved}`
+                        : ""}
                   </span>
                 </span>
               </Link>

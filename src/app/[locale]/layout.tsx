@@ -18,10 +18,13 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Tepeli",
+  title: "takastepe",
   description:
-    "Tepeli, Hacettepe öğrencileri için kampüs içi takas platformu. Campus barter for Hacettepe students.",
-  icons: { icon: "/tepeli-mark.svg" },
+    "takastepe — Hacettepe öğrencileri için kampüs içi takas ve ikinci el platformu. Campus barter & marketplace for Hacettepe students.",
+  icons: {
+    icon: "/takastepe-mark.png",
+    apple: "/takastepe-mark.png",
+  },
 };
 
 export function generateStaticParams() {
@@ -45,7 +48,7 @@ export default async function RootLayout({
       lang={locale}
       className={`${inter.variable} ${jakarta.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
+      <body className="flex min-h-full flex-col overflow-x-clip bg-background font-sans text-foreground">
         <LanguageProvider initialLocale={locale}>{children}</LanguageProvider>
       </body>
     </html>

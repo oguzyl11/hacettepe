@@ -32,3 +32,8 @@ export function formatDate(iso: string, locale: Locale = "tr") {
   const tag = locale === "en" ? "en-GB" : "tr-TR";
   return new Intl.DateTimeFormat(tag, { dateStyle: "medium" }).format(new Date(iso));
 }
+
+export function formatPrice(price: number, locale: Locale = "tr") {
+  const tag = locale === "en" ? "en-US" : "tr-TR";
+  return `${new Intl.NumberFormat(tag, { maximumFractionDigits: 0 }).format(price)} ₺`;
+}
