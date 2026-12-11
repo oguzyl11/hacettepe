@@ -23,9 +23,9 @@ export function SiteFooter() {
         <div>
           <p className="text-sm font-semibold">{t.footer.campuses}</p>
           <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-            <li>Beytepe Merkez Kütüphane</li>
-            <li>Mühendislik Fakültesi</li>
-            <li>Sıhhiye Yerleşkesi</li>
+            <li>{t.footer.campusLibrary}</li>
+            <li>{t.footer.campusEngineering}</li>
+            <li>{t.footer.campusSihhiye}</li>
           </ul>
         </div>
         <div>
@@ -66,7 +66,7 @@ export function SiteFooter() {
             <li>
               <Link
                 href="/ayarlar"
-                className="font-medium text-primary hover:text-foreground"
+                className="text-muted-foreground hover:text-foreground"
               >
                 {t.settings.title}
               </Link>

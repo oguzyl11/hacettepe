@@ -32,6 +32,13 @@ const ownerSelect = {
   soldCount: true,
 } as const;
 
+const catalogOwnerSelect = {
+  id: true,
+  name: true,
+  ratingAverage: true,
+  ratingCount: true,
+} as const;
+
 const listingOrder = [
   { status: "asc" as const },
   { owner: { soldCount: "desc" as const } },
@@ -48,6 +55,35 @@ export type ListingComment = {
 };
 
 export type ListingOwner = PublicOwner;
+
+export type CatalogOwner = {
+  id: string;
+  name: string;
+  ratingAverage: number;
+  ratingCount: number;
+};
+
+export type CatalogListing = {
+  id: string;
+  title: string;
+  description: string;
+  category: ItemCategory;
+  condition: ItemCondition;
+  listingType: ListingType;
+  price: number | null;
+  status: ItemStatus;
+  images: string[];
+  createdAt: string;
+  owner: CatalogOwner;
+};
+
+export type CatalogQuery = {
+  listings: CatalogListing[];
+  total: number;
+  page: number;
+  pageCount: number;
+  unavailable: boolean;
+};
 
 export type Listing = {
   id: string;
@@ -248,6 +284,76 @@ const emptyQuery = (page: number, unavailable: boolean): ListingQuery => ({
   pageCount: 1,
   unavailable,
 });
+
+const emptyCatalogQuery = (page: number, unavailable: boolean): CatalogQuery => ({
+  listings: [],
+  total: 0,
+  page,
+  pageCount: 1,
+  unavailable,
+});
+
+export async function getCatalogListings(
+  filters: ListingFilters = {},
+): Promise<CatalogQuery> {
+  const normalized = normalizedFilters(filters);
+  const prisma = getPrisma();
+  if (!prisma) return emptyCatalogQuery(normalized.page, true);
+
+  try {
+    const where = whereFor(normalized);
+    const [total, items] = await prisma.$transaction([
+      prisma.item.count({ where }),
+      prisma.item.findMany({
+        where,
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          category: true,
+          condition: true,
+          listingType: true,
+          price: true,
+          status: true,
+          images: true,
+          createdAt: true,
+          owner: { select: catalogOwnerSelect },
+        },
+        orderBy: listingOrder,
+        skip: (normalized.page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
+    const pageCount = Math.max(1, Math.ceil(total / pageSize));
+    return {
+      listings: items.map((item) => ({
+        id: item.id,
+        title: item.title,
+        description: item.description,
+        category: item.category,
+        condition: item.condition,
+        listingType: item.listingType,
+        price: item.price,
+        status: item.status,
+        images: item.images,
+        createdAt: item.createdAt.toISOString(),
+        owner: {
+          id: item.owner.id,
+          name: item.owner.name?.trim() || fallbackName,
+          ratingAverage: item.owner.ratingAverage,
+          ratingCount: item.owner.ratingCount,
+        },
+      })),
+      total,
+      page: normalized.page,
+      pageCount,
+      unavailable: false,
+    };
+  } catch (error) {
+    logger.error("listings.catalog.read", error);
+    return emptyCatalogQuery(normalized.page, true);
+  }
+}
 
 export async function getListings(filters: ListingFilters = {}): Promise<ListingQuery> {
   const normalized = normalizedFilters(filters);

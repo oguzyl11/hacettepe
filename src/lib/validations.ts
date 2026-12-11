@@ -9,6 +9,31 @@ import { z } from "zod";
 
 export const MAX_PRICE_TRY = 1_000_000;
 const ID_PATTERN = /^[a-z0-9]{8,40}$/i;
+const MAX_CATALOG_SEARCH_LENGTH = 100;
+const MAX_CATALOG_PAGE_NUMBER = 500;
+
+function emptyToUndefined(value: unknown): unknown {
+  if (typeof value === "string" && value.trim() === "") return undefined;
+  return value;
+}
+
+export const catalogQuerySchema = z.object({
+  kategori: z.preprocess(emptyToUndefined, z.nativeEnum(ItemCategory).optional()),
+  durum: z.preprocess(emptyToUndefined, z.nativeEnum(ItemCondition).optional()),
+  tur: z.preprocess(emptyToUndefined, z.nativeEnum(ListingType).optional()),
+  q: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().max(MAX_CATALOG_SEARCH_LENGTH).optional(),
+  ),
+  sayfa: z.preprocess(
+    (value) => {
+      if (value === undefined || value === null || value === "") return 1;
+      const numeric = Number(value);
+      return Number.isFinite(numeric) ? numeric : value;
+    },
+    z.number().int().min(1).max(MAX_CATALOG_PAGE_NUMBER),
+  ),
+});
 
 function parseOptionalPrice(value: unknown): number | null | typeof value {
   if (value === null || value === undefined) return null;
