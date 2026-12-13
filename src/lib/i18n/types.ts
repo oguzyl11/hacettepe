@@ -374,6 +374,9 @@ export type Dictionary = {
   footer: {
     campusBarter: string;
     campuses: string;
+    campusLibrary: string;
+    campusEngineering: string;
+    campusSihhiye: string;
     quickAccess: string;
     allListings: string;
     shareListing: string;

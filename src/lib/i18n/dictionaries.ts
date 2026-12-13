@@ -392,6 +392,9 @@ export const dictionaries: Record<Locale, Dictionary> = {
       campusBarter:
         "Beytepe ve Sıhhiye öğrencileri için güvenli, kampüs içi takas.",
       campuses: "Yerleşkeler",
+      campusLibrary: "Beytepe Merkez Kütüphane",
+      campusEngineering: "Mühendislik Fakültesi",
+      campusSihhiye: "Sıhhiye Yerleşkesi",
       quickAccess: "Hızlı erişim",
       allListings: "Tüm ilanlar",
       shareListing: "İlan paylaş",
@@ -848,6 +851,9 @@ export const dictionaries: Record<Locale, Dictionary> = {
       campusBarter:
         "Safe, on-campus barter platform for Beytepe and Sıhhiye students.",
       campuses: "Campuses",
+      campusLibrary: "Beytepe Central Library",
+      campusEngineering: "Faculty of Engineering",
+      campusSihhiye: "Sıhhiye Campus",
       quickAccess: "Quick access",
       allListings: "All listings",
       shareListing: "Post a listing",

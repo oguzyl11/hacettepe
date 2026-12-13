@@ -1,13 +1,13 @@
 import Image from "next/image";
 import { LocaleLink as Link } from "@/components/locale-link";
 import { MapPin } from "lucide-react";
-import { ItemCondition } from "@prisma/client";
+import type { ItemCondition } from "@prisma/client";
 import {
   getCategoryLabel,
   getConditionLabel,
   getListingTypeLabel,
 } from "@/lib/labels";
-import type { Listing } from "@/lib/listings";
+import type { CatalogListing } from "@/lib/listings";
 import type { Locale } from "@/lib/i18n/types";
 import { cn, formatDate, formatPrice } from "@/lib/utils";
 
@@ -27,7 +27,7 @@ export function ItemCard({
   locationLabel,
   viewLabel,
 }: {
-  listing: Listing;
+  listing: CatalogListing;
   locale?: Locale;
   soldLabel: string;
   reservedLabel?: string;
