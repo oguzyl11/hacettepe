@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Image from "next/image";
+import { connection } from "next/server";
 import { LocaleLink as Link } from "@/components/locale-link";
 import { ArrowLeftRight, ArrowRight, BadgeCheck, BookOpen, Plus, ShieldCheck } from "lucide-react";
 import { ItemCatalog } from "@/components/item-catalog";
@@ -162,6 +163,7 @@ async function RecentShowcase({
   locale: Locale;
   t: Dictionary;
 }) {
+  await connection();
   const recent = await getRecentListings();
 
   return (
